@@ -1,0 +1,6 @@
+@SLAMgmt.API_HostAddress = http://localhost:5227
+
+GET {{SLAMgmt.API_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

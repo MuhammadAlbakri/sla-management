@@ -1,0 +1,349 @@
+﻿<!doctype html>
+<html>
+<head>
+    <meta charset="utf-8" />
+    <title>Compare SLAs – SLAMgmt</title>
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="app.css">
+    <script src="common.js"></script>
+    <style>
+        .comparison-container {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 2rem;
+            margin-top: 2rem;
+        }
+        
+        .comparison-panel {
+            background: white;
+            border-radius: 0.5rem;
+            padding: 1.5rem;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1 );
+        }
+        
+        .comparison-header {
+            border-bottom: 2px solid var(--royal-green, #006937);
+            padding-bottom: 1rem;
+            margin-bottom: 1rem;
+        }
+        
+        .comparison-header h2 {
+            margin: 0 0 0.5rem 0;
+            color: var(--royal-green, #006937);
+        }
+        
+        .version-badge {
+            display: inline-block;
+            background: var(--royal-green, #006937);
+            color: white;
+            padding: 0.25rem 0.75rem;
+            border-radius: 1rem;
+            font-size: 0.875rem;
+            font-weight: 600;
+        }
+        
+        .status-badge {
+            display: inline-block;
+            padding: 0.25rem 0.75rem;
+            border-radius: 1rem;
+            font-size: 0.875rem;
+            font-weight: 600;
+            margin-left: 0.5rem;
+        }
+        
+        .status-active { background: #10b981; color: white; }
+        .status-draft { background: #6b7280; color: white; }
+        .status-expired { background: #ef4444; color: white; }
+        
+        .comparison-section {
+            margin-top: 1.5rem;
+        }
+        
+        .comparison-section h3 {
+            font-size: 1.1rem;
+            color: #374151;
+            margin-bottom: 0.75rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        
+        .count-badge {
+            background: #f3f4f6;
+            color: #374151;
+            padding: 0.125rem 0.5rem;
+            border-radius: 0.25rem;
+            font-size: 0.875rem;
+        }
+        
+        .item-list {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+        }
+        
+        .item-list li {
+            padding: 0.5rem;
+            border-bottom: 1px solid #e5e7eb;
+        }
+        
+        .item-list li:last-child {
+            border-bottom: none;
+        }
+        
+        .diff-added {
+            background-color: #d1fae5;
+            border-left: 3px solid #10b981;
+        }
+        
+        .diff-removed {
+            background-color: #fee2e2;
+            border-left: 3px solid #ef4444;
+        }
+        
+        .diff-summary {
+            background: #f9fafb;
+            border: 1px solid #e5e7eb;
+            border-radius: 0.5rem;
+            padding: 1rem;
+            margin-bottom: 2rem;
+        }
+        
+        .diff-summary h3 {
+            margin: 0 0 0.75rem 0;
+            font-size: 1.1rem;
+        }
+        
+        .diff-stats {
+            display: flex;
+            gap: 1.5rem;
+        }
+        
+        .diff-stat {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        
+        .diff-stat-value {
+            font-size: 1.5rem;
+            font-weight: 700;
+        }
+        
+        .diff-stat-value.positive { color: #10b981; }
+        .diff-stat-value.negative { color: #ef4444; }
+        .diff-stat-value.neutral { color: #6b7280; }
+        
+        @media (max-width: 768px) {
+            .comparison-container {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <nav class="app-nav">
+        <div class="bar">
+            <div class="nav-top-row">
+                <a class="brand" href="dashboard.html">
+                    <img src="images/Airlines-without-Skyteam-Bi-HD-RGB.png" alt="Saudia IT" />
+                    <div class="title">Saudia IT  
+<small>IT SLAs Management Platform</small></div>
+                </a>
+                <div class="nav-links">
+                    <a href="dashboard.html">Dashboard</a>
+                    <a href="index.html">Builder</a>
+                    <a href="slas.html" class="active">SLAs</a>
+                    <a href="billing.html">Billing</a>
+                    <a href="files.html">Files</a>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <header class="app-header">
+        <h1>Compare SLA Versions</h1>
+    </header>
+
+    <main class="app-main">
+        <div class="panel">
+            <h3>Select SLAs to Compare</h3>
+            <div class="stack" style="margin-bottom: 2rem;">
+                <select id="sla1Select" style="flex: 1;">
+                    <option value="">Select first SLA...</option>
+                </select>
+                <select id="sla2Select" style="flex: 1;">
+                    <option value="">Select second SLA...</option>
+                </select>
+                <button class="btn btn-primary" id="compareBtn">Compare</button>
+            </div>
+            
+            <div id="diffSummary" style="display: none;"></div>
+            <div id="comparisonResult" class="comparison-container"></div>
+        </div>
+    </main>
+
+    <script>
+        (async function() {
+            const token = localStorage.getItem('token');
+            if (!token) { location.href = 'login.html'; return; }
+            
+            // Load SLAs list
+            await loadSlasList();
+            
+            document.getElementById('compareBtn')?.addEventListener('click', compareSlas);
+        })();
+        
+        async function loadSlasList() {
+            try {
+                const response = await api('/api/slas?pageSize=100');
+                const slas = response.items || [];
+                
+                const select1 = document.getElementById('sla1Select');
+                const select2 = document.getElementById('sla2Select');
+                
+                slas.forEach(sla => {
+                    const option1 = document.createElement('option');
+                    option1.value = sla.id;
+                    option1.textContent = `${sla.title} (v${sla.majorVersion}.${sla.minorVersion}) - ${sla.status}`;
+                    select1.appendChild(option1);
+                    
+                    const option2 = document.createElement('option');
+                    option2.value = sla.id;
+                    option2.textContent = `${sla.title} (v${sla.majorVersion}.${sla.minorVersion}) - ${sla.status}`;
+                    select2.appendChild(option2);
+                });
+            } catch (error) {
+                console.error('Error loading SLAs:', error);
+                showNotification('Error loading SLAs list', 'error');
+            }
+        }
+        
+        async function compareSlas() {
+            const sla1Id = document.getElementById('sla1Select').value;
+            const sla2Id = document.getElementById('sla2Select').value;
+            
+            if (!sla1Id || !sla2Id) {
+                showNotification('Please select both SLAs to compare', 'warning');
+                return;
+            }
+            
+            if (sla1Id === sla2Id) {
+                showNotification('Please select two different SLAs', 'warning');
+                return;
+            }
+            
+            showLoading('Comparing SLAs...');
+            
+            try {
+                const comparison = await api(`/api/slas/compare?slaId1=${sla1Id}&slaId2=${sla2Id}`);
+                renderComparison(comparison);
+                hideLoading();
+            } catch (error) {
+                console.error('Error comparing SLAs:', error);
+                hideLoading();
+                showNotification('Error comparing SLAs', 'error');
+            }
+        }
+        
+        function renderComparison(data) {
+            const { sla1, sla2, differences } = data;
+            
+            // Render diff summary
+            const summaryHtml = `
+                <div class="diff-summary">
+                    <h3>📊 Comparison Summary</h3>
+                    <div class="diff-stats">
+                        <div class="diff-stat">
+                            <span>Services:</span>
+                            <span class="diff-stat-value ${differences.servicesAdded > 0 ? 'positive' : differences.servicesAdded < 0 ? 'negative' : 'neutral'}">
+                                ${differences.servicesAdded > 0 ? '+' : ''}${differences.servicesAdded}
+                            </span>
+                        </div>
+                        <div class="diff-stat">
+                            <span>Clauses:</span>
+                            <span class="diff-stat-value ${differences.clausesAdded > 0 ? 'positive' : differences.clausesAdded < 0 ? 'negative' : 'neutral'}">
+                                ${differences.clausesAdded > 0 ? '+' : ''}${differences.clausesAdded}
+                            </span>
+                        </div>
+                        <div class="diff-stat">
+                            <span>KPIs:</span>
+                            <span class="diff-stat-value ${differences.kpisAdded > 0 ? 'positive' : differences.kpisAdded < 0 ? 'negative' : 'neutral'}">
+                                ${differences.kpisAdded > 0 ? '+' : ''}${differences.kpisAdded}
+                            </span>
+                        </div>
+                    </div>
+                </div>
+            `;
+            
+            document.getElementById('diffSummary').innerHTML = summaryHtml;
+            document.getElementById('diffSummary').style.display = 'block';
+            
+            // Render side-by-side comparison
+            const resultHtml = `
+                ${renderSlaPanel(sla1, 'Version 1')}
+                ${renderSlaPanel(sla2, 'Version 2')}
+            `;
+            
+            document.getElementById('comparisonResult').innerHTML = resultHtml;
+        }
+        
+        function renderSlaPanel(sla, label) {
+            const statusClass = `status-${sla.status.toLowerCase()}`;
+            
+            return `
+                <div class="comparison-panel">
+                    <div class="comparison-header">
+                        <h2>${label}</h2>
+                        <p style="margin: 0.5rem 0;">
+                            <strong>${sla.title}</strong>
+                            <span class="version-badge">${sla.version}</span>
+                            <span class="status-badge ${statusClass}">${sla.status}</span>
+                        </p>
+                        <p style="margin: 0.5rem 0; font-size: 0.875rem; color: #6b7280;">
+                            Effective: ${sla.effectiveFrom || 'N/A'} → ${sla.effectiveTo || 'N/A'}
+                        </p>
+                    </div>
+                    
+                    <div class="comparison-section">
+                        <h3>
+                            Services
+                            <span class="count-badge">${sla.servicesCount}</span>
+                        </h3>
+                        <ul class="item-list">
+                            ${sla.services.length > 0 
+                                ? sla.services.map(s => `<li>Service ID: ${s.serviceId} - ${s.quantity} ${s.unit}</li>`).join('')
+                                : '<li style="color: #9ca3af;">No services</li>'}
+                        </ul>
+                    </div>
+                    
+                    <div class="comparison-section">
+                        <h3>
+                            Clauses
+                            <span class="count-badge">${sla.clausesCount}</span>
+                        </h3>
+                        <ul class="item-list">
+                            ${sla.clauses.length > 0
+                                ? sla.clauses.map(c => `<li><strong>${c.title}</strong></li>`).join('')
+                                : '<li style="color: #9ca3af;">No clauses</li>'}
+                        </ul>
+                    </div>
+                    
+                    <div class="comparison-section">
+                        <h3>
+                            KPIs
+                            <span class="count-badge">${sla.kpisCount}</span>
+                        </h3>
+                        <ul class="item-list">
+                            ${sla.kpis.length > 0
+                                ? sla.kpis.map(k => `<li>KPI Type ID: ${k.kpiTypeId} - Target: ${k.target}</li>`).join('')
+                                : '<li style="color: #9ca3af;">No KPIs</li>'}
+                        </ul>
+                    </div>
+                </div>
+            `;
+        }
+    </script>
+</body>
+</html>

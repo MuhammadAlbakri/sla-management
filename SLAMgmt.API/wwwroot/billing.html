@@ -1,0 +1,280 @@
+﻿<!doctype html>
+<html>
+<head>
+    <meta charset="utf-8" />
+    <title>Billing – SLAMgmt</title>
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="app.css" />
+</head>
+<body>
+    <!-- Top Nav -->
+    <nav class="app-nav">
+        <div class="bar">
+            <!-- TOP ROW: Brand + Navigation -->
+            <div class="nav-top-row">
+                <a class="brand" href="dashboard.html">
+                    <img src="images/Airlines-without-Skyteam-Bi-HD-RGB.png" alt="Saudia IT" />
+                    <div class="title">
+                        Saudia IT<br>
+                        <small style="font-size:14px;font-weight:400;opacity:.9;">IT SLAs Management Platform</small>
+                    </div>
+                </a>
+
+                <div class="nav-links">
+                    <a href="dashboard.html" data-nav="dashboard" data-policy="viewer">Dashboard</a>
+                    <a href="index.html" data-nav="builder" data-policy="manage">Builder</a>
+                    <a href="slas.html" data-nav="slas" data-policy="viewer">SLAs</a>
+                    <a href="billing.html" data-nav="billing" data-policy="manage">Billing</a>
+                    <a href="files.html" data-nav="files" data-policy="viewer">Files</a>
+                </div>
+            </div>
+
+            <!-- BOTTOM ROW: Badges + SBU + User -->
+            <div class="nav-bottom-row">
+                <div id="roleBadges" class="badges"></div>
+
+                <label class="sbu-wrap">
+                    <span class="sbu-label">SBU</span>
+                    <select id="sbuSelect" class="sbu"></select>
+                </label>
+
+                <div class="user">
+                    <button id="userBtn" class="user-btn">
+                        <span id="userName">User</span>
+                        <svg width="14" height="14" viewBox="0 0 20 20" aria-hidden="true">
+                            <path d="M5 7l5 6 5-6z" fill="currentColor"></path>
+                        </svg>
+                    </button>
+                    <div id="userMenu" class="user-menu">
+                        <a href="#" id="logoutLink">Logout</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <header class="app-header"><h1>Billing</h1></header>
+
+    <main class="app-main">
+        <div class="grid">
+            <section class="panel">
+                <h2>Generate</h2>
+                <div class="stack mt-12">
+                    <input id="sbuId" type="number" placeholder="SBU Id" style="max-width:140px" />
+                    <input id="pStart" type="date" />
+                    <input id="pEnd" type="date" />
+                    <input id="currency" value="SAR" style="max-width:120px" />
+                    <button class="btn btn-outline" id="previewInvoice">Preview Invoice</button>
+                    <button class="btn btn-primary" id="createInvoice">Create Invoice (PDF)</button>
+                    <button class="btn btn-blue" id="createBoq">Create BOQ (PDF)</button>
+                </div>
+                <div id="out" class="mt-12"></div>
+
+                <h2 class="mt-16">Recent Invoices</h2>
+                <table id="invoices" class="table"></table>
+
+                <h2 class="mt-16">Recent BOQs</h2>
+                <table id="boqs" class="table"></table>
+            </section>
+        </div>
+    </main>
+
+    <!-- Unified navbar logic (single source of truth) -->
+    <script>
+        (() => {
+            // Redirect to login if no JWT
+            const token = localStorage.getItem('token');
+            if (!token && !location.pathname.endsWith('login.html')) {
+                location.href = 'login.html';
+                return;
+            }
+
+            // User menu (click outside to close)
+            document.addEventListener('click', (e) => {
+                const m = document.getElementById('userMenu');
+                const b = document.getElementById('userBtn');
+                if (!m || !b) return;
+                if (b.contains(e.target)) m.classList.toggle('open');
+                else if (!m.contains(e.target)) m.classList.remove('open');
+            });
+
+            // Logout
+            document.getElementById('logoutLink')?.addEventListener('click', (e) => {
+                e.preventDefault();
+                localStorage.removeItem('token');
+                localStorage.removeItem('sbuId');
+                location.href = 'login.html';
+            });
+
+            document.addEventListener('DOMContentLoaded', () => {
+                highlightNav(); // single highlighter
+
+                if (typeof api !== 'undefined') {
+                    loadMe().catch(err => {
+                        console.error('loadMe failed:', err);
+                        if (String(err?.message || '').includes('401')) location.href = 'login.html';
+                    });
+                }
+            });
+
+            // ---- Active link highlight (only here) ----
+            function highlightNav() {
+                const page = (location.pathname.split('/').pop() || '').toLowerCase();
+                document.querySelectorAll('.app-nav .nav-links a').forEach(a => {
+                    const href = (a.getAttribute('href') || '').toLowerCase();
+                    if (href === page) a.classList.add('active'); else a.classList.remove('active');
+                });
+            }
+
+            // ---- Load user, roles, SBUs; align with me.roles everywhere ----
+            async function loadMe() {
+                const me = await api('/api/me');
+                const userNameEl = document.getElementById('userName');
+                if (userNameEl) userNameEl.textContent = me.upn || 'User';
+
+                const roles = me.roles || {};
+
+                // Badges
+                const badges = document.getElementById('roleBadges');
+                if (badges) {
+                    badges.innerHTML = '';
+                    addBadgeIf(roles.platformAdmin, 'Platform Admin');
+                    addBadgeIf(roles.itExecutive, 'IT Executive');
+                    addBadgeIf(roles.accountManager, 'SBU AM');
+                    addBadgeIf(roles.sbuManager, 'SBU DM');
+                }
+                function addBadgeIf(cond, label) {
+                    if (!cond) return;
+                    const s = document.createElement('span');
+                    s.className = 'badge';
+                    s.textContent = label;
+                    badges.appendChild(s);
+                }
+
+                // SBU select
+                const sel = document.getElementById('sbuSelect');
+                if (sel) {
+                    sel.innerHTML = '';
+                    (me.sbus || []).forEach(s => {
+                        const opt = document.createElement('option');
+                        opt.value = String(s.sbuId);
+                        opt.textContent = `${s.sbuName} — ${s.role}`;
+                        sel.appendChild(opt);
+                    });
+
+                    const saved = localStorage.getItem('sbuId');
+                    if (saved && [...sel.options].some(o => o.value === saved)) {
+                        sel.value = saved;
+                    } else if (sel.options.length) {
+                        sel.selectedIndex = 0;
+                        localStorage.setItem('sbuId', sel.value);
+                    } else {
+                        sel.disabled = true;
+                    }
+                }
+
+                // Nav visibility by policy
+                applyPolicies({
+                    viewer: !!roles.viewer,
+                    demand: !!(roles.platformAdmin || roles.sbuManager || roles.accountManager),
+                    manage: !!(roles.platformAdmin || roles.accountManager),
+                });
+            }
+
+            function applyPolicies(flags) {
+                document.querySelectorAll('.app-nav .nav-links a[data-policy]').forEach(a => {
+                    const p = a.getAttribute('data-policy');
+                    const show =
+                        (p === 'viewer' && !!flags.viewer) ||
+                        (p === 'demand' && !!flags.demand) ||
+                        (p === 'manage' && !!flags.manage);
+                    a.style.display = show ? '' : 'none';
+                });
+            }
+
+            // Change SBU -> persist and hard refresh (so pages re-query with new header)
+            document.getElementById('sbuSelect')?.addEventListener('change', e => {
+                localStorage.setItem('sbuId', e.target.value);
+                location.reload();
+            });
+        })();
+    </script>
+
+    <!-- Shared libs -->
+    <script src="common.js"></script>
+    <script src="ui.js"></script>
+
+    <script>
+        function readInputs() {
+            return {
+                sbuId: Number(document.getElementById('sbuId').value),
+                PeriodStart: document.getElementById('pStart').value,
+                PeriodEnd: document.getElementById('pEnd').value,
+                Currency: document.getElementById('currency').value || 'SAR'
+            };
+        }
+
+        document.getElementById('previewInvoice').onclick = async () => {
+            const d = readInputs();
+            const qs = new URLSearchParams({ periodStart: d.PeriodStart, periodEnd: d.PeriodEnd, currency: d.Currency });
+            const r = await api(`/api/billing/${d.sbuId}/invoice/preview?` + qs.toString());
+            document.getElementById('out').textContent = `Amount: ${r.amount.toLocaleString()} ${r.currency}`;
+        };
+
+        document.getElementById('createInvoice').onclick = async () => {
+            const d = readInputs();
+            if (!d.sbuId || !d.PeriodStart || !d.PeriodEnd) { ui.alert('Please fill SBU Id, start and end dates.'); return; }
+            if (!await ui.confirm('Generate Invoice PDF now?')) return;
+
+            const r = await api(`/api/billing/${d.sbuId}/invoice`, {
+                method: 'POST', body: JSON.stringify({
+                    periodStart: d.PeriodStart, periodEnd: d.PeriodEnd, currency: d.Currency
+                })
+            });
+            document.getElementById('out').innerHTML = `Invoice #${r.invoiceId} created – <a href="/api/files/${r.fileId}/download">Download PDF</a>`;
+            ui.toast('Invoice created', 'ok');
+            loadLists();
+        };
+
+        document.getElementById('createBoq').onclick = async () => {
+            const d = readInputs();
+            if (!d.sbuId || !d.PeriodStart || !d.PeriodEnd) { ui.alert('Please fill SBU Id, start and end dates.'); return; }
+            if (!await ui.confirm('Generate BOQ PDF now?')) return;
+
+            const r = await api(`/api/billing/${d.sbuId}/boq`, {
+                method: 'POST', body: JSON.stringify({
+                    periodStart: d.PeriodStart, periodEnd: d.PeriodEnd
+                })
+            });
+            document.getElementById('out').innerHTML = `BOQ #${r.boqId} created – <a href="/api/files/${r.fileId}/download">Download PDF</a>`;
+            ui.toast('BOQ created', 'ok');
+            loadLists();
+        };
+
+        async function loadLists() {
+            const inv = await api('/api/billing/invoices?page=1&pageSize=20');
+            document.getElementById('invoices').innerHTML =
+                `<tr><th>ID</th><th>SBU</th><th>Period</th><th>Amount</th><th>PDF</th></tr>` +
+                inv.map(x => `<tr>
+              <td>${x.id}</td><td>${x.sbuId}</td>
+              <td>${x.periodStart} → ${x.periodEnd}</td>
+              <td>${x.amount} ${x.currency}</td>
+              <td>${x.pdfFileId ? `<a href="/api/files/${x.pdfFileId}/download">PDF</a>` : '-'}</td>
+            </tr>`).join("");
+
+            const bq = await api('/api/billing/boq?page=1&pageSize=20');
+            document.getElementById('boqs').innerHTML =
+                `<tr><th>ID</th><th>SBU</th><th>Period</th><th>PDF</th></tr>` +
+                bq.map(x => `<tr>
+              <td>${x.id}</td><td>${x.sbuId}</td>
+              <td>${x.periodStart} → ${x.periodEnd}</td>
+              <td>${x.pdfFileId ? `<a href="/api/files/${x.pdfFileId}/download">PDF</a>` : '-'}</td>
+            </tr>`).join("");
+        }
+        loadLists();
+    </script>
+
+    <script src="auth-guard.js"></script>
+</body>
+</html>

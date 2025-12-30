@@ -1,0 +1,339 @@
+<!doctype html>
+<html>
+<head>
+    <meta charset="utf-8" />
+    <title>Login – SLAMgmt</title>
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="app.css">
+
+    <style>
+         /* =========================
+        Background (green + pattern)
+        ========================= */
+         .login-page {
+             min-height: 100vh;
+             display: grid;
+             place-items: center;
+             position: relative;
+             overflow: hidden;
+             background: radial-gradient(1200px 700px at 80% -10%, rgba(255,255,255,.20), transparent 60%), radial-gradient(900px 520px at -10% 110%, rgba(255,255,255,.18), transparent 60%), linear-gradient(135deg, var(--royal-green) 0%, var(--emerald) 100%);
+         }
+             /* abstract pattern overlays (subtle) */
+             .login-page::before {
+                 content: "";
+                 position: absolute;
+                 inset: -2% -2% -2% -2%;
+                 /* soft organic blurs */
+                 background: radial-gradient(40% 32% at 20% 15%, rgba(255,255,255,.08), transparent 60%), radial-gradient(35% 28% at 90% 25%, rgba(255,255,255,.06), transparent 60%), radial-gradient(45% 36% at 12% 88%, rgba(0,0,0,.10), transparent 62%);
+                 mix-blend-mode: soft-light;
+                 pointer-events: none;
+             }
+
+             .login-page::after {
+                 content: "";
+                 position: absolute;
+                 inset: 0;
+                 /* fine diagonal mesh */
+                 background-image: repeating-linear-gradient(135deg, rgba(255,255,255,.06) 0 1px, transparent 1px 22px), repeating-linear-gradient(45deg, rgba(0,0,0,.05) 0 1px, transparent 1px 26px);
+                 opacity: .35;
+                 pointer-events: none;
+             }
+
+         /* =========================
+        Fixed brand masthead (outside card)
+        ========================= */
+        .masthead {
+            position: fixed;
+            top: 28px;
+            left: 32px;
+            z-index: 5;
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            color: #fff;
+            text-shadow: 0 2px 12px rgba(0,0,0,.35);
+            user-select: none;
+        }
+
+            .masthead .mark {
+                width: 260px;
+                height: auto;
+                display: block;           
+            }
+
+            .masthead .name {
+                font-weight: 900;
+                font-size: 32px; /* ↑ bigger title */
+                letter-spacing: -.02em;
+                line-height: 1.05;
+            }
+
+            .masthead .sub {
+                display: block;
+                margin-top: 2px;
+                font-weight: 600;
+                font-size: 22px; /* slightly bigger subtitle */
+                opacity: .95;
+            }
+
+         /* =========================
+        Card (two columns)
+        ========================= */
+         .login-wrap {
+             width: min(1000px, 92vw);
+             display: grid;
+             grid-template-columns: 1.1fr 1fr;
+             gap: var(--space-8);
+             background: #fff;
+             border: 1px solid var(--gray-200);
+             border-radius: var(--radius-2xl);
+             box-shadow: var(--shadow-xl);
+             overflow: hidden;
+         }
+
+         .brand-pane {
+             padding: var(--space-12);
+             background: radial-gradient(600px 420px at 20% 0%, rgba(0,40,86,.06), transparent 60%), linear-gradient(180deg, #fff, #f7fafc);
+         }
+         /* we removed the big logo inside the card — only keep copy + bullets */
+         .brand-copy {
+             margin-top: var(--space-2);
+             color: var(--gray-700);
+             font-size: 15px;
+             line-height: 1.7;
+         }
+
+         .brand-points {
+             margin-top: var(--space-6);
+             display: grid;
+             gap: var(--space-3);
+         }
+
+             .brand-points .pt {
+                 display: flex;
+                 gap: 10px;
+                 align-items: center;
+                 color: var(--gray-700);
+                 font-weight: 600;
+                 font-size: 14px;
+             }
+
+         .pt svg {
+             width: 18px;
+             height: 18px;
+             color: var(--royal-green);
+         }
+
+         .card {
+             padding: var(--space-10);
+             display: grid;
+             gap: var(--space-6);
+             align-content: start;
+         }
+
+             .card h1 {
+                 margin: 0;
+                 font-size: 28px;
+                 font-weight: 800;
+                 color: var(--gray-900);
+                 letter-spacing: -.02em;
+             }
+
+         .tabs {
+             display: flex;
+             gap: 6px;
+             background: var(--gray-100);
+             padding: 6px;
+             border-radius: var(--radius-lg);
+             width: fit-content;
+         }
+
+         .tab {
+             border: 1px solid transparent;
+             background: transparent;
+             padding: 8px 14px;
+             border-radius: var(--radius-md);
+             font-weight: 600;
+             color: var(--gray-700);
+             cursor: pointer;
+             transition: all var(--transition-fast);
+         }
+
+             .tab.active {
+                 background: #fff;
+                 border-color: var(--gray-200);
+                 box-shadow: var(--shadow-sm);
+                 color: var(--royal-blue);
+             }
+
+         .panel {
+             display: none;
+         }
+
+             .panel.active {
+                 display: block;
+             }
+
+         .hint {
+             font-size: 12px;
+             color: var(--gray-500);
+             margin-top: 6px;
+         }
+
+         .msg {
+             margin-top: 10px;
+             color: var(--error);
+             font-weight: 600;
+         }
+
+         .footer {
+             margin-top: var(--space-6);
+             font-size: 12px;
+             color: var(--gray-500);
+         }
+
+         @media (max-width: 980px) {
+             .login-wrap {
+                 grid-template-columns: 1fr;
+             }
+
+             .brand-pane {
+                 order: 2;
+                 padding: var(--space-8);
+             }
+
+             .card {
+                 order: 1;
+                 padding: var(--space-8);
+             }
+         }
+    </style>
+
+    <script src="common.js"></script>
+</head>
+<body>
+    <!-- Fixed brand (outside card) -->
+    <div class="masthead">
+        <!-- If you have a white PNG, use it here. Example: images/saudia_logo_white.png -->
+        <!-- Fallback uses your existing asset with CSS filter to render white. -->
+        <img class="mark" src="images/saudia_logo_green.png" alt="Saudia IT">
+        <div class="name">
+            Saudia Airline IT
+            <span class="sub">SBUs SLAs Management Platform</span>
+        </div>
+    </div>
+
+    <div class="login-page">
+        <div class="login-wrap">
+            <!-- Left column: copy only (logo moved to masthead) -->
+            <aside class="brand-pane">
+                <p class="brand-copy">
+                    Your complete platform for IT SLA lifecycle management.
+                </p>
+                <div class="brand-points">
+                    <div class="pt">
+                        <svg viewBox="0 0 20 20" fill="currentColor"><path d="M7.629 13.233l-3.3-3.3 1.414-1.414 1.886 1.886 5.657-5.657 1.414 1.414-7.071 7.071z" /></svg>
+                        Create, sign, and track SLAs
+                    </div>
+                    <div class="pt">
+                        <svg viewBox="0 0 20 20" fill="currentColor"><path d="M7.629 13.233l-3.3-3.3 1.414-1.414 1.886 1.886 5.657-5.657 1.414 1.414-7.071 7.071z" /></svg>
+                        Automated billing & invoicing
+                    </div>
+                    <div class="pt">
+                        <svg viewBox="0 0 20 20" fill="currentColor"><path d="M7.629 13.233l-3.3-3.3 1.414-1.414 1.886 1.886 5.657-5.657 1.414 1.414-7.071 7.071z" /></svg>
+                        Secure role-based access
+                    </div>
+                    <div class="pt">
+                        <svg viewBox="0 0 20 20" fill="currentColor"><path d="M7.629 13.233l-3.3-3.3 1.414-1.414 1.886 1.886 5.657-5.657 1.414 1.414-7.071 7.071z" /></svg>
+                        Real-time reporting & analytics
+                    </div>
+                    <div class="pt">
+                        <svg viewBox="0 0 20 20" fill="currentColor"><path d="M7.629 13.233l-3.3-3.3 1.414-1.414 1.886 1.886 5.657-5.657 1.414 1.414-7.071 7.071z" /></svg>
+                        Drag & drop SLA builder
+                    </div>
+                </div>
+            </aside>
+
+            <!-- Right column: forms -->
+            <section class="card">
+                <h1>Welcome back</h1>
+
+                <div class="tabs" role="tablist">
+                    <button class="tab active" data-tab="dev" aria-selected="true" role="tab">Dev Login</button>
+                    <button class="tab" data-tab="pwd" role="tab">Username &amp; Password</button>
+                </div>
+
+                <!-- Dev Login -->
+                <form id="fdev" class="panel active" onsubmit="return window.__devLogin(event)" role="tabpanel" aria-labelledby="dev">
+                    <label for="devEmail">Email</label>
+                    <input id="devEmail" type="email" required autocomplete="email" placeholder="user@domain.tld" />
+                    <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:10px">
+                        <button id="btnDev" class="btn btn-primary" type="submit">Sign in (Dev)</button>
+                    </div>
+                    <div class="hint">Uses <code>/api/auth/dev-login</code> (enabled when <code>Auth:Mode=Dev</code>).</div>
+                    <div id="msg" class="msg" aria-live="polite"></div>
+                </form>
+
+                <!-- Real Login (placeholder) -->
+                <div id="fpwd" class="panel" role="tabpanel" aria-labelledby="pwd">
+                    <label for="u">Username</label>
+                    <input id="u" autocomplete="username" />
+                    <label for="p">Password</label>
+                    <input id="p" type="password" autocomplete="current-password" />
+                    <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:10px">
+                        <button id="btnReal" class="btn" type="button" disabled>Sign in</button>
+                    </div>
+                    <div class="hint">This form will be enabled when <code>/api/auth/login</code> is implemented.</div>
+                </div>
+
+                <div class="footer">© Saudia Airlines IT • Secure, internal use only</div>
+            </section>
+        </div>
+    </div>
+
+    <script>
+        // Tabs
+        document.addEventListener('click', (e) => {
+            const t = e.target.closest('.tab'); if (!t) return;
+            document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+            t.classList.add('active');
+            const target = t.dataset.tab;
+            document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+            document.getElementById(target === 'pwd' ? 'fpwd' : 'fdev').classList.add('active');
+        });
+
+        // Dev login (unchanged)
+        window.__devLogin = async function __devLogin(e) {
+            if (e && e.preventDefault) e.preventDefault();
+            const emailInput = document.querySelector('#devEmail');
+            const msgEl = document.querySelector('#msg');
+            const show = (t) => { if (msgEl) msgEl.textContent = t || ''; };
+            show('');
+            try {
+                const email = (emailInput?.value || '').trim();
+                if (!email) { show('Enter your email.'); return false; }
+                show('Signing in…');
+                const res = await fetch('/api/auth/dev-login', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email })
+                });
+                if (!res.ok) { show(`Login failed: ${res.status} ${(await res.text()) || ''}`.trim()); return false; }
+                const data = await res.json();
+                if (!data?.token) { show('Login failed: no token returned.'); return false; }
+                localStorage.setItem('token', data.token);
+
+                const next = sessionStorage.getItem('postLoginRedirect') || '/dashboard.html';
+                show('Signed in. Redirecting…');
+                setTimeout(() => { window.location.href = new URL(next, location.origin); }, 120);
+                return false;
+            } catch (err) { console.error(err); show(err?.message || 'Network error.'); return false; }
+        };
+
+        document.addEventListener('DOMContentLoaded', () => {
+            document.querySelector('#fdev')?.addEventListener('submit', window.__devLogin);
+            document.querySelector('#btnDev')?.addEventListener('click', window.__devLogin);
+        });
+    </script>
+</body>
+</html>

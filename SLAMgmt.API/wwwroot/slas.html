@@ -1,0 +1,343 @@
+﻿<!doctype html>
+<html>
+<head>
+    <meta charset="utf-8" />
+    <title>SLAs – SLAMgmt</title>
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="app.css">
+    <script src="common.js"></script>
+    <link rel="icon" href="data:,">
+</head>
+<body>
+    <nav class="app-nav">
+        <div class="bar">
+            <!-- TOP ROW: Brand + Navigation -->
+            <div class="nav-top-row">
+                <a class="brand" href="dashboard.html">
+                    <img src="images/Airlines-without-Skyteam-Bi-HD-RGB.png" alt="Saudia IT" />
+                    <div class="title">Saudia IT<br><small style="font-size: 14px; font-weight: 400; opacity: 0.9;">IT SLAs Management Platform</small></div>
+                </a>
+
+                <div class="nav-links">
+                    <a href="dashboard.html" data-nav="dashboard" data-policy="viewer">Dashboard</a>
+                    <a href="index.html" data-nav="builder" data-policy="manage">Builder</a>
+                    <a href="slas.html" data-nav="slas" data-policy="viewer">SLAs</a>
+                    <a href="billing.html" data-nav="billing" data-policy="manage">Billing</a>
+                    <a href="files.html" data-nav="files" data-policy="viewer">Files</a>
+                </div>
+            </div>
+
+            <!-- BOTTOM ROW: User Controls -->
+            <div class="nav-bottom-row">
+                <div id="roleBadges" class="badges"></div>
+
+                <label class="sbu-wrap">
+                    <span class="sbu-label">SBU</span>
+                    <select id="sbuSelect" class="sbu"></select>
+                </label>
+
+                <div class="user">
+                    <button id="userBtn" class="user-btn">
+                        <span id="userName">User</span>
+                        <svg width="14" height="14" viewBox="0 0 20 20" aria-hidden="true">
+                            <path d="M5 7l5 6 5-6z" fill="currentColor" />
+                        </svg>
+                    </button>
+                    <div id="userMenu" class="user-menu">
+                        <a href="#" id="logoutLink">Logout</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <header class="app-header"><h1>SLAs</h1></header>
+    <main class="app-main">
+        <div class="grid">
+            <section class="panel">
+                <div class="stack">
+                    <input id="term" placeholder="Search by title" style="flex: 2;" />
+                    <select id="status" style="min-width:140px">
+                        <option value="">All Statuses</option>
+                        <option>Draft</option>
+                        <option>Signed</option>
+                        <option>Active</option>
+                        <option>Expired</option>
+                    </select>
+                    <input id="effectiveFrom" type="date" placeholder="From Date" style="max-width:160px" title="Effective From" />
+                    <input id="effectiveTo" type="date" placeholder="To Date" style="max-width:160px" title="Effective To" />
+                    <input id="sbu" type="number" placeholder="SBU Id" style="max-width:120px" />
+                    <button class="btn btn-primary" id="go">🔍 Search</button>
+                    <button class="btn btn-outline" id="clear">Clear</button>
+                    <button class="btn btn-success" id="exportExcel">📊 Export Excel</button>
+                    <a href="compare.html" class="btn btn-outline">🔄 Compare Versions</a>
+                </div>
+
+                <table id="list" class="table mt-16"></table>
+            </section>
+
+        </div>
+    </main>
+
+    <script>
+        (function () {
+            const token = localStorage.getItem('token');
+            if (!token && !location.pathname.endsWith('login.html')) { location.href = 'login.html'; return; }
+
+            const page = (location.pathname.split('/').pop() || '').toLowerCase();
+            document.querySelectorAll('.app-nav .nav-links a').forEach(a => {
+                const href = (a.getAttribute('href') || '').toLowerCase();
+                if (href === page) a.classList.add('active');
+            });
+
+            document.addEventListener('click', (e) => {
+                const m = document.getElementById('userMenu');
+                const b = document.getElementById('userBtn');
+                if (!m || !b) return;
+                if (b.contains(e.target)) m.classList.toggle('open');
+                else if (!m.contains(e.target)) m.classList.remove('open');
+            });
+
+            document.getElementById('logoutLink')?.addEventListener('click', (e) => {
+                e.preventDefault();
+                localStorage.removeItem('token');
+                localStorage.removeItem('sbuId');
+                location.href = 'login.html';
+            });
+
+            loadMe().catch(() => location.href = 'login.html');
+
+        async function loadMe() {
+                const me = await api('/api/me');
+                document.getElementById('userName').textContent = me.upn || 'User';
+
+                const roles = me.roles || {};
+                const badges = document.getElementById('roleBadges');
+                badges.innerHTML = '';
+                add('Platform Admin', roles.platformAdmin);
+                add('IT Executive', roles.itExecutive);
+                add('SBU AM', roles.accountManager);
+                add('SBU DM', roles.sbuManager);
+                function add(label, cond) { if (cond) { const s = document.createElement('span'); s.className = 'badge'; s.textContent = label; badges.appendChild(s); } }
+
+                // expose a global flag for platform admin (used by deleteSla)
+                window.isPlatformAdmin = !!roles.platformAdmin;
+
+                const sel = document.getElementById('sbuSelect');
+                sel.innerHTML = '';
+                (me.sbus || []).forEach(s => {
+                    const opt = document.createElement('option');
+                    opt.value = String(s.sbuId);
+                    opt.textContent = `${s.sbuName} — ${s.role}`;
+                    sel.appendChild(opt);
+                });
+
+                // after you populate #sbuSelect
+                const saved = localStorage.getItem('sbuId');
+                if (saved && [...sel.options].some(o => o.value === saved)) sel.value = saved;
+                else if (sel.options.length) { sel.selectedIndex = 0; localStorage.setItem('sbuId', sel.value); }
+                else sel.disabled = true;
+
+                // expose admin flag for delete
+                window.isPlatformAdmin = !!roles.platformAdmin;
+
+                applyPolicies({
+                    viewer: !!roles.viewer,
+                    demand: !!(roles.platformAdmin || roles.sbuManager || roles.accountManager),
+                    manage: !!(roles.platformAdmin || roles.accountManager)
+                });
+
+                // prefill SBU filter
+                const sbuBox = document.getElementById('sbu');
+                if (sbuBox && sel.value) sbuBox.value = sel.value;
+            }
+
+            function applyPolicies(flags) {
+                document.querySelectorAll('.app-nav .nav-links a[data-policy]').forEach(a => {
+                    const policy = a.getAttribute('data-policy');
+                    let show = false;
+                    if (policy === 'viewer') show = !!flags.viewer;
+                    if (policy === 'demand') show = !!flags.demand;
+                    if (policy === 'manage') show = !!flags.manage;
+                    a.style.display = show ? '' : 'none';
+                });
+            }
+
+            document.getElementById('sbuSelect')?.addEventListener('change', e => {
+                localStorage.setItem('sbuId', e.target.value);
+                location.reload();
+            });
+
+            // Clear filters button
+            document.getElementById('clear')?.addEventListener('click', () => {
+                document.getElementById('term').value = '';
+                document.getElementById('status').value = '';
+                document.getElementById('effectiveFrom').value = '';
+                document.getElementById('effectiveTo').value = '';
+                document.getElementById('sbu').value = localStorage.getItem('sbuId') || '';
+                load(1);
+            });
+
+        })();
+    </script>
+
+    <script>
+        (function highlightNav() {
+            const map = [
+                ['dashboard', 'dashboard.html'],
+                ['builder', 'index.html'],
+                ['slas', 'slas.html'],
+                ['billing', 'billing.html'],
+                ['files', 'files.html']
+            ];
+            const p = location.pathname.toLowerCase();
+            for (const [k, f] of map) {
+                const a = document.querySelector(`.nav-links a[data-nav="${k}"]`);
+                if (a && p.endsWith('/' + f)) a.classList.add('active');
+            }
+        })();
+
+        // Helpers
+        function renderEmpty() {
+            return `<tr><td colspan="7" style="text-align:center;color:#666;padding:16px">No SLAs found for this filter.</td></tr>`;
+        }
+        function fmtDate(x) {
+            if (!x) return '-';
+            try { return new Date(x).toLocaleDateString(); } catch { return x; }
+        }
+
+        async function load(page = 1) {
+            const btn = document.getElementById('go');
+            btn.disabled = true;
+            showLoading('Searching SLAs...');
+
+            try {
+                const params = {
+                    search: document.getElementById('term').value.trim(),
+                    status: document.getElementById('status').value,
+                    sbuId: document.getElementById('sbu').value || '',
+                    effectiveFrom: document.getElementById('effectiveFrom').value || '',
+                    effectiveTo: document.getElementById('effectiveTo').value || '',
+                    page,
+                    pageSize: 20
+                };
+
+                Object.keys(params).forEach(key => {
+                    if (params[key] === '' || params[key] === null || params[key] === undefined) {
+                        delete params[key];
+                    }
+                });
+
+                const qs = new URLSearchParams(params);
+                const r = await api('/api/slas?' + qs.toString());
+                const rows = (r.items || []);
+
+                document.getElementById('list').innerHTML =
+                    `<tr><th>ID</th><th>SBU</th><th>Title</th><th>Status</th><th>Version</th><th>Effective</th><th>Actions</th></tr>` +
+                    (rows.length ? rows.map(s => `<tr>
+                      <td>${s.id}</td>
+                      <td>${s.sbuId}</td>
+                      <td>${s.title}</td>
+                      <td>${s.status}</td>
+                      <td>${s.majorVersion}.${s.minorVersion}</td>
+                      <td>${fmtDate(s.effectiveFrom)} → ${fmtDate(s.effectiveTo)}</td>
+                      <td>
+                        <a href="/api/slas/${s.id}/pdf/preview" target="_blank">Preview PDF</a> |
+                        <a href="#" onclick="return deleteSla(${s.id});">Delete</a>
+                      </td>
+                    </tr>`).join("") : renderEmpty());
+
+            } catch (error) {
+                console.error('Error loading SLAs:', error);
+                showNotification('Error loading SLAs', 'error');
+            } finally {
+                hideLoading();
+                btn.disabled = false;
+            }
+        }
+
+        // Export to Excel
+        document.getElementById('exportExcel')?.addEventListener('click', async () => {
+            showLoading('Generating Excel report...');
+
+            try {
+                const params = {
+                    search: document.getElementById('term').value.trim(),
+                    status: document.getElementById('status').value,
+                    sbuId: document.getElementById('sbu').value || '',
+                    effectiveFrom: document.getElementById('effectiveFrom').value || '',
+                    effectiveTo: document.getElementById('effectiveTo').value || ''
+                };
+
+                Object.keys(params).forEach(key => {
+                    if (params[key] === '' || params[key] === null) delete params[key];
+                });
+
+                const qs = new URLSearchParams(params);
+                const response = await fetch('/api/slas/export/excel?' + qs.toString(), {
+                    headers: {
+                        'Authorization': `Bearer ${localStorage.getItem('token')}`,
+                        'X-SBU': localStorage.getItem('sbuId') || ''
+                    }
+                });
+
+                if (!response.ok) throw new Error('Export failed');
+
+                const blob = await response.blob();
+                const url = window.URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `SLA_Report_${new Date().toISOString().slice(0, 10)}.xlsx`;
+                document.body.appendChild(a);
+                a.click();
+                window.URL.revokeObjectURL(url);
+                document.body.removeChild(a);
+
+                hideLoading();
+                showNotification('Excel report downloaded successfully!', 'success');
+
+            } catch (error) {
+                console.error('Export error:', error);
+                hideLoading();
+                showNotification('Error exporting to Excel', 'error');
+            }
+        });
+
+
+        // Delete SLA:
+        // - Platform Admin -> /api/slas/{id}/force (unstoppable)
+        // - Others         -> /api/slas/{id}      (normal checks)
+        async function deleteSla(id) {
+            const isAdmin = !!window.isPlatformAdmin;
+            const msg = isAdmin
+                ? 'As Platform Admin, this will FORCE DELETE the SLA and all related content (services, clauses, KPIs, files). This cannot be undone. Continue?'
+                : 'Delete this SLA and all its related content (services, clauses, KPIs, files)? This cannot be undone.';
+            if (!confirm(msg)) return false;
+
+            const url = isAdmin ? `/api/slas/${id}/force` : `/api/slas/${id}`;
+
+            try {
+                await api(url, { method: 'DELETE' });
+                if (typeof showNotification === 'function') showNotification('SLA deleted', 'success');
+                await load(1);
+            } catch (err) {
+                console.error(err);
+                const errMsg = (err && err.message) ? err.message : 'Failed to delete SLA';
+                if (typeof showNotification === 'function') showNotification(errMsg, 'error');
+                else alert(errMsg);
+            }
+            return false;
+        }
+
+        // Search button + Enter key to search
+        document.getElementById('go').onclick = () => load(1);
+        document.getElementById('term').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); load(1); } });
+        document.getElementById('sbu').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); load(1); } });
+
+        load(1);
+    </script>
+    <script src="ui.js"></script>
+    <script src="auth-guard.js"></script>
+</body>
+</html>

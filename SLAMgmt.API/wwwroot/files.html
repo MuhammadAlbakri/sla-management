@@ -1,0 +1,224 @@
+<!doctype html>
+<html>
+<head>
+    <meta charset="utf-8" />
+    <title>Files – SLAMgmt</title>
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="app.css">
+    <script src="common.js"></script>
+</head>
+<body>
+    <nav class="app-nav">
+        <div class="bar">
+            <!-- TOP ROW: Brand + Navigation -->
+            <div class="nav-top-row">
+                <a class="brand" href="dashboard.html">
+                    <img src="images/Airlines-without-Skyteam-Bi-HD-RGB.png" alt="Saudia IT" />
+                    <div class="title">Saudia IT<br><small style="font-size: 14px; font-weight: 400; opacity: 0.9;">IT SLAs Management Platform</small></div>
+                </a>
+
+                <div class="nav-links">
+                    <a href="dashboard.html" data-nav="dashboard" data-policy="viewer">Dashboard</a>
+                    <a href="index.html" data-nav="builder" data-policy="manage">Builder</a>
+                    <a href="slas.html" data-nav="slas" data-policy="viewer">SLAs</a>
+                    <a href="billing.html" data-nav="billing" data-policy="manage">Billing</a>
+                    <a href="files.html" data-nav="files" data-policy="viewer">Files</a>
+                </div>
+            </div>
+
+            <!-- BOTTOM ROW: User Controls -->
+            <div class="nav-bottom-row">
+                <div id="roleBadges" class="badges"></div>
+
+                <label class="sbu-wrap">
+                    <span class="sbu-label">SBU</span>
+                    <select id="sbuSelect" class="sbu"></select>
+                </label>
+
+                <div class="user">
+                    <button id="userBtn" class="user-btn">
+                        <span id="userName">User</span>
+                        <svg width="14" height="14" viewBox="0 0 20 20" aria-hidden="true">
+                            <path d="M5 7l5 6 5-6z" fill="currentColor" />
+                        </svg>
+                    </button>
+                    <div id="userMenu" class="user-menu">
+                        <a href="#" id="logoutLink">Logout</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <header class="app-header"><h1>Files</h1></header>
+    <main class="app-main">
+        <div class="grid">
+            <section class="panel">
+                <div class="stack">
+                    <input id="slaId" type="number" placeholder="Filter by SLA Id" style="max-width:160px" />
+                    <button class="btn btn-primary" id="go">Search</button>
+                </div>
+                <table id="files" class="table mt-16"></table>
+            </section>
+        </div>
+    </main>
+
+    <script>
+        (function () {
+            const token = localStorage.getItem('token');
+            if (!token && !location.pathname.endsWith('login.html')) { location.href = 'login.html'; return; }
+
+            const page = (location.pathname.split('/').pop() || '').toLowerCase();
+            document.querySelectorAll('.app-nav .nav-links a').forEach(a => {
+                const href = (a.getAttribute('href') || '').toLowerCase();
+                if (href === page) a.classList.add('active');
+            });
+
+            document.addEventListener('click', (e) => {
+                const m = document.getElementById('userMenu');
+                const b = document.getElementById('userBtn');
+                if (!m || !b) return;
+                if (b.contains(e.target)) m.classList.toggle('open');
+                else if (!m.contains(e.target)) m.classList.remove('open');
+            });
+
+            document.getElementById('logoutLink')?.addEventListener('click', (e) => {
+                e.preventDefault();
+                localStorage.removeItem('token');
+                localStorage.removeItem('sbuId');
+                location.href = 'login.html';
+            });
+
+            loadMe().catch(() => location.href = 'login.html');
+
+            async function loadMe() {
+                const me = await api('/api/me');
+                document.getElementById('userName').textContent = me.upn || 'User';
+
+                const roles = me.roles || {};
+                const badges = document.getElementById('roleBadges');
+                badges.innerHTML = '';
+                add('Platform Admin', roles.platformAdmin);
+                add('IT Executive', roles.itExecutive);
+                add('SBU AM', roles.accountManager);
+                add('SBU DM', roles.sbuManager);
+
+                function add(label, cond) { if (cond) { const s = document.createElement('span'); s.className = 'badge'; s.textContent = label; badges.appendChild(s); } }
+
+                const sel = document.getElementById('sbuSelect');
+                sel.innerHTML = '';
+                (me.sbus || []).forEach(s => {
+                    const opt = document.createElement('option');
+                    opt.value = String(s.sbuId); opt.textContent = `${s.sbuName} — ${s.role}`;
+                    sel.appendChild(opt);
+                });
+
+                const saved = localStorage.getItem('sbuId');
+                if (saved && [...sel.options].some(o => o.value === saved)) sel.value = saved;
+                else if (sel.options.length) { sel.selectedIndex = 0; localStorage.setItem('sbuId', sel.value); }
+                else sel.disabled = true;
+
+                applyPolicies({
+                    viewer: !!roles.viewer,
+                    demand: !!(roles.platformAdmin || roles.sbuManager || roles.accountManager),
+                    manage: !!(roles.platformAdmin || roles.accountManager)
+                });
+            }
+
+            function applyPolicies(flags) {
+                document.querySelectorAll('.app-nav .nav-links a[data-policy]').forEach(a => {
+                    const p = a.getAttribute('data-policy');
+                    let show = false;
+                    if (p === 'viewer') show = !!flags.viewer;
+                    if (p === 'demand') show = !!flags.demand;
+                    if (p === 'manage') show = !!flags.manage;
+                    a.style.display = show ? '' : 'none';
+                });
+            }
+
+            document.getElementById('sbuSelect')?.addEventListener('change', e => {
+                localStorage.setItem('sbuId', e.target.value);
+                location.reload();
+            });
+        })();
+    </script>
+
+    <script>
+        (function highlightNav() {
+            const map = [['dashboard', 'dashboard.html'], ['builder', 'index.html'], ['slas', 'slas.html'], ['billing', 'billing.html'], ['files', 'files.html']];
+            const p = location.pathname.toLowerCase(); for (const [k, f] of map) { const a = document.querySelector(`.nav-links a[data-nav="${k}"]`); if (a && p.endsWith('/' + f)) a.classList.add('active'); }
+        })();
+
+        // ---- Added: helper to render empty state
+        function renderEmpty() {
+            return `<tr><td colspan="7" style="text-align:center;color:#666;padding:16px">No files found for this filter.</td></tr>`;
+        }
+
+        // ---- Added: helper to format ISO timestamps safely
+        function fmt(dt) {
+            if (!dt) return '-';
+            try { return new Date(dt).toLocaleString(); } catch { return dt; }
+        }
+
+        async function load() {
+            const btn = document.getElementById('go');
+            btn.disabled = true;
+
+            const qs = new URLSearchParams({ page: 1, pageSize: 50 });
+            const v = document.getElementById('slaId').value;
+            if (v) qs.set('slaId', v);
+
+            const r = await api('/api/files?' + qs.toString());
+            const rows = (r.items || []);
+
+            document.getElementById('files').innerHTML =
+                `<tr><th>Id</th><th>Original</th><th>Stored</th><th>Type</th><th>SLA</th><th>When</th><th>Actions</th></tr>` +
+                (rows.length ? rows.map(f => `<tr>
+                                <td>${f.id}</td>
+                                <td>${f.originalName || '-'}</td>
+                                <td>${f.fileName}</td>
+                                <td>${f.contentType}</td>
+                                <td>${f.slaId || '-'}</td>
+                                <td>${fmt(f.uploadedAt)}</td>
+                                <td>
+                                  <a href="/api/files/${f.id}">Download</a> |
+                                  <a href="/api/files/${f.id}/inline" target="_blank">Open</a> |
+                                  <a href="#" onclick="return deleteFile(${f.id});">Delete</a>
+                                </td>
+                            </tr>`).join("") : renderEmpty());
+
+            btn.disabled = false;
+        }
+
+        // ---- Added: Delete action (wired to API DELETE /api/files/{id})
+        async function deleteFile(id) {
+            if (!confirm('Delete this file? This will remove it from disk and the database.')) return false;
+            try {
+                await api(`/api/files/${id}`, { method: 'DELETE' });
+                if (typeof showNotification === 'function') showNotification('File deleted', 'success');
+                await load();
+            } catch (err) {
+                console.error(err);
+                if (typeof showNotification === 'function') showNotification('Delete failed', 'error');
+                else alert('Delete failed');
+            }
+            return false;
+        }
+
+        document.getElementById('go').onclick = load;
+
+        // ---- Added: press Enter in the SLA filter triggers search
+        document.getElementById('slaId').addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                load();
+            }
+        });
+
+        load();
+    </script>
+    <script src="ui.js"></script>
+    <script src="auth-guard.js"></script>
+</body>
+</html>

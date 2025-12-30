@@ -1,0 +1,251 @@
+<!doctype html>
+<html>
+<head>
+    <meta charset="utf-8" />
+    <title>Dashboard – SLAMgmt</title>
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="app.css">
+    <script src="common.js"></script>
+</head>
+<body>
+    <!-- Top Nav -->
+    <nav class="app-nav">
+        <div class="bar">
+            <!-- TOP ROW: Brand + Navigation -->
+            <div class="nav-top-row">
+                <a class="brand" href="dashboard.html">
+                    <img src="images/Airlines-without-Skyteam-Bi-HD-RGB.png" alt="Saudia IT" />
+                    <div class="title">Saudia IT<br><small style="font-size: 14px; font-weight: 400; opacity: 0.9;">IT SLAs Management Platform</small></div>
+                </a>
+
+                <div class="nav-links">
+                    <a href="dashboard.html" data-nav="dashboard" data-policy="viewer">Dashboard</a>
+                    <a href="index.html" data-nav="builder" data-policy="manage">Builder</a>
+                    <a href="slas.html" data-nav="slas" data-policy="viewer">SLAs</a>
+                    <a href="billing.html" data-nav="billing" data-policy="manage">Billing</a>
+                    <a href="files.html" data-nav="files" data-policy="viewer">Files</a>
+                </div>
+            </div>
+
+            <!-- BOTTOM ROW: User Controls -->
+            <div class="nav-bottom-row">
+                <div id="roleBadges" class="badges"></div>
+
+                <label class="sbu-wrap">
+                    <span class="sbu-label">SBU</span>
+                    <select id="sbuSelect" class="sbu"></select>
+                </label>
+
+                <div class="user">
+                    <button id="userBtn" class="user-btn">
+                        <span id="userName">User</span>
+                        <svg width="14" height="14" viewBox="0 0 20 20" aria-hidden="true">
+                            <path d="M5 7l5 6 5-6z" fill="currentColor" />
+                        </svg>
+                    </button>
+                    <div id="userMenu" class="user-menu">
+                        <a href="#" id="logoutLink">Logout</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+
+    <header class="app-header"><h1>Dashboard</h1></header>
+    <main class="app-main">
+        <div class="grid">
+            <section class="panel">
+                <h2>Summary</h2>
+                <div id="cards" class="stack mt-12"></div>
+
+                <h3 class="mt-16">SLAs by SBU</h3>
+                <table id="sbu" class="table"></table>
+
+                <h3 class="mt-16">Expiring in 60 days</h3>
+                <table id="exp" class="table"></table>
+
+                <h3 class="mt-16">Monthly Invoices (last 12 months)</h3>
+                <ul id="inv" class="clean"></ul>
+            </section>
+        </div>
+    </main>
+
+    <script>
+        // ---------- page chrome ----------
+        (function () {
+            const token = localStorage.getItem('token');
+            if (!token && !location.pathname.endsWith('login.html')) { location.href = 'login.html'; return; }
+
+            const page = (location.pathname.split('/').pop() || '').toLowerCase();
+            document.querySelectorAll('.app-nav .nav-links a').forEach(a => {
+                const href = (a.getAttribute('href') || '').toLowerCase();
+                if (href === page) a.classList.add('active');
+            });
+
+            document.addEventListener('click', (e) => {
+                const m = document.getElementById('userMenu');
+                const b = document.getElementById('userBtn');
+                if (!m || !b) return;
+                if (b.contains(e.target)) m.classList.toggle('open');
+                else if (!m.contains(e.target)) m.classList.remove('open');
+            });
+
+            document.getElementById('logoutLink')?.addEventListener('click', (e) => {
+                e.preventDefault();
+                localStorage.removeItem('token');
+                localStorage.removeItem('sbuId');
+                location.href = 'login.html';
+            });
+
+            loadMe().catch(() => location.href = 'login.html');
+
+            async function loadMe() {
+                const me = await api('/api/me');
+                document.getElementById('userName').textContent = me.upn || 'User';
+
+                // roles now come under me.roles
+                const roles = me.roles || {};
+                const badges = document.getElementById('roleBadges');
+                badges.innerHTML = '';
+                addBadgeIf(roles.platformAdmin, 'Platform Admin');
+                addBadgeIf(roles.itExecutive, 'IT Executive');
+                addBadgeIf(roles.accountManager, 'SBU AM');
+                addBadgeIf(roles.sbuManager, 'SBU DM');
+
+                function addBadgeIf(cond, label) {
+                    if (!cond) return;
+                    const s = document.createElement('span');
+                    s.className = 'badge';
+                    s.textContent = label;
+                    badges.appendChild(s);
+                }
+
+                const sel = document.getElementById('sbuSelect');
+                sel.innerHTML = '';
+                (me.sbus || []).forEach(s => {
+                    const opt = document.createElement('option');
+                    opt.value = String(s.sbuId);
+                    opt.textContent = `${s.sbuName} — ${s.role}`;
+                    sel.appendChild(opt);
+                });
+
+                const saved = localStorage.getItem('sbuId');
+                if (saved && [...sel.options].some(o => o.value === saved)) sel.value = saved;
+                else if (sel.options.length) { sel.selectedIndex = 0; localStorage.setItem('sbuId', sel.value); }
+                else sel.disabled = true;
+
+                applyPolicies({
+                    viewer: !!roles.viewer,
+                    demand: !!(roles.platformAdmin || roles.sbuManager || roles.accountManager),
+                    manage: !!(roles.platformAdmin || roles.accountManager)
+                });
+
+                await loadDashboard(); // now that SBU is set
+            }
+
+            function applyPolicies(flags) {
+                document.querySelectorAll('.app-nav .nav-links a[data-policy]').forEach(a => {
+                    const policy = a.getAttribute('data-policy');
+                    let show = false;
+                    if (policy === 'viewer') show = !!flags.viewer;
+                    if (policy === 'demand') show = !!flags.demand;
+                    if (policy === 'manage') show = !!flags.manage;
+                    a.style.display = show ? '' : 'none';
+                });
+            }
+
+            document.getElementById('sbuSelect')?.addEventListener('change', e => {
+                localStorage.setItem('sbuId', e.target.value);
+                location.reload();
+            });
+        })();
+
+        // ---------- data ----------
+        async function loadDashboard() {
+            const sbuId = localStorage.getItem('sbuId') || '';
+
+            // 1) reports summary (server aggregates)
+            const summary = await api('/api/reports/summary' + (sbuId ? `?sbuId=${encodeURIComponent(sbuId)}` : ''));
+
+            const byStatus = {};
+            (summary.slasByStatus || []).forEach(x => byStatus[x.status] = x.count);
+
+            const total = Object.values(byStatus).reduce((a, b) => a + b, 0);
+            const drafts = byStatus['Draft'] || 0;
+            const signed = byStatus['Signed'] || 0;
+            const active = byStatus['Active'] || 0;
+            const expired = byStatus['Expired'] || 0;
+
+            // invoice total (all currencies shown separately in summary.invoiceTotals)
+            const invoicesThisMonth = (summary.invoiceTotals || [])
+                .filter(x => !!x)
+                .map(x => `${x.currency}: ${Number(x.total || 0).toLocaleString()}`)
+                .join(' • ');
+
+            document.getElementById('cards').innerHTML = `
+                    <span class="badge ok">Total SLAs: ${total}</span>
+                    <span class="badge">Drafts: ${drafts}</span>
+                    <span class="badge">Signed: ${signed}</span>
+                    <span class="badge ok">Active: ${active}</span>
+                    <span class="badge warn">Expired: ${expired}</span>
+                    <span class="badge blue">Invoices (sum by currency): ${invoicesThisMonth || '-'}</span>
+                  `;
+
+            // 2) SLAs by SBU – reuse same endpoint but without sbu filter and pivot client-side
+            const all = await api('/api/slas?page=1&pageSize=200');
+            const per = {};
+            (all.items || []).forEach(s => {
+                const key = s.sbuId;
+                per[key] = per[key] || { total: 0, drafts: 0, signed: 0, active: 0, expired: 0 };
+                per[key].total++;
+                per[key][(s.status || '').toLowerCase()]++;
+            });
+            const rows = Object.keys(per).sort((a, b) => a - b).map(k => ({ sbu: k, ...per[k] }));
+
+            document.getElementById('sbu').innerHTML =
+                `<tr><th>SBU</th><th>Total</th><th>Drafts</th><th>Signed</th><th>Active</th><th>Expired</th></tr>` +
+                rows.map(r => `<tr><td>${r.sbu}</td><td>${r.total || 0}</td><td>${r.drafts || 0}</td><td>${r.signed || 0}</td><td>${r.active || 0}</td><td>${r.expired || 0}</td></tr>`).join("");
+
+            // 3) Expiring in 60 days (client-side filter)
+            const act = await api('/api/slas?status=Active&page=1&pageSize=200' + (sbuId ? `&sbuId=${encodeURIComponent(sbuId)}` : ''));
+            const soon = (act.items || []).filter(x => x.effectiveTo && daysUntil(x.effectiveTo) <= 60)
+                .sort((a, b) => new Date(a.effectiveTo) - new Date(b.effectiveTo))
+                .slice(0, 50);
+            document.getElementById('exp').innerHTML =
+                `<tr><th>SLA</th><th>SBU</th><th>Expires</th></tr>` +
+                soon.map(x => `<tr><td>${x.id}</td><td>${x.sbuId}</td><td>${x.effectiveTo}</td></tr>`).join("");
+
+            // 4) Monthly invoices (last 12 months)
+            const to = new Date();
+            const from = new Date(to); from.setMonth(from.getMonth() - 12);
+            const qs = new URLSearchParams({ from: from.toISOString().slice(0, 10), to: to.toISOString().slice(0, 10), page: 1, pageSize: 500 });
+            if (sbuId) qs.set('sbuId', sbuId);
+            const inv = await api('/api/invoices?' + qs.toString());
+            const buckets = {};
+            (inv.items || []).forEach(i => {
+                const d = (i.periodStart || i.createdAt || '').slice(0, 7); // YYYY-MM
+                if (!d) return;
+                buckets[d] = (buckets[d] || 0) + Number(i.amount || 0);
+            });
+            const series = Object.keys(buckets).sort().slice(-12).map(k => ({ ym: k, total: buckets[k] }));
+            document.getElementById('inv').innerHTML =
+                series.map(x => `<li class="item">${x.ym}: ${x.total.toLocaleString()}</li>`).join("");
+        }
+
+        function daysUntil(iso) {
+            const d = new Date(iso + 'T00:00:00Z'); const now = new Date();
+            return Math.ceil((d - now) / (1000 * 60 * 60 * 24));
+        }
+
+        // highlight current nav
+        (function highlightNav() {
+            const map = [['dashboard', 'dashboard.html'], ['builder', 'index.html'], ['slas', 'slas.html'], ['billing', 'billing.html'], ['files', 'files.html']];
+            const p = location.pathname.toLowerCase(); for (const [k, f] of map) { const a = document.querySelector(`.nav-links a[data-nav="${k}"]`); if (a && p.endsWith('/' + f)) a.classList.add('active'); }
+        })();
+    </script>
+    <script src="ui.js"></script>
+    <script src="auth-guard.js"></script>
+</body>
+</html>

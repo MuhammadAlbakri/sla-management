@@ -1,0 +1,807 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <title>SLA Builder - SLAMgmt</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="app.css" />
+    <script src="common.js"></script>
+
+    <style>
+        /* Enhanced Builder Styles */
+        .builder-container {
+            max-width: 1600px;
+            margin: 0 auto;
+            padding: 0 2rem;
+        }
+
+        .builder-layout {
+            display: grid;
+            grid-template-columns: 400px 1fr;
+            gap: 2rem;
+            min-height: calc(100vh - 300px);
+        }
+
+        .sidebar {
+            background: white;
+            border-radius: 1rem;
+            border: 1px solid var(--gray-200);
+            box-shadow: var(--shadow-sm);
+            overflow: hidden;
+        }
+
+        .sidebar-section {
+            border-bottom: 1px solid var(--gray-100);
+        }
+
+            .sidebar-section:last-child {
+                border-bottom: none;
+            }
+
+        .sidebar-header {
+            padding: 1.5rem;
+            background: var(--gray-50);
+            border-bottom: 1px solid var(--gray-200);
+        }
+
+            .sidebar-header h3 {
+                margin: 0 0 .75rem 0;
+                font-size: 1.125rem;
+                font-weight: 700;
+                color: var(--gray-900);
+            }
+
+        .search-box {
+            position: relative;
+            margin-bottom: .75rem;
+        }
+
+            .search-box input {
+                width: 100%;
+                padding: .75rem 1rem .75rem 2.5rem;
+                border: 1px solid var(--gray-300);
+                border-radius: .5rem;
+                font-size: .875rem;
+                background: white;
+            }
+
+            .search-box::before {
+                content: "🔍";
+                position: absolute;
+                left: .75rem;
+                top: 50%;
+                transform: translateY(-50%);
+                color: var(--gray-400);
+            }
+
+        .portfolio-filter select {
+            width: 100%;
+            padding: .5rem;
+            border: 1px solid var(--gray-300);
+            border-radius: .375rem;
+            font-size: .875rem;
+            background: white;
+        }
+
+        .services-dropdown {
+            padding: 1rem;
+        }
+
+            .services-dropdown select {
+                width: 100%;
+                border: 1px solid var(--gray-300);
+                border-radius: .5rem;
+                padding: .5rem;
+                font-size: .875rem;
+                background: white;
+                margin-bottom: .75rem;
+            }
+
+                .services-dropdown select option {
+                    padding: .5rem;
+                }
+
+                    .services-dropdown select option[data-portfolio] {
+                        font-weight: 600;
+                        background: var(--gray-100);
+                        color: var(--gray-700);
+                    }
+
+        .add-btn {
+            width: 100%;
+            padding: .75rem;
+            background: var(--royal-green);
+            color: white;
+            border: none;
+            border-radius: .5rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all .2s;
+        }
+
+            .add-btn:hover:not(:disabled) {
+                background: var(--emerald);
+                transform: translateY(-1px);
+            }
+
+            .add-btn:disabled {
+                background: var(--gray-300);
+                cursor: not-allowed;
+            }
+
+        .items-list {
+            max-height: 300px;
+            overflow-y: auto;
+            padding: 0;
+        }
+
+        .item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 1rem 1.5rem;
+            border-bottom: 1px solid var(--gray-100);
+            cursor: grab;
+            transition: all .2s;
+            background: white;
+        }
+
+            .item:hover {
+                background: var(--gray-50);
+                transform: translateX(4px);
+            }
+
+            .item:active {
+                cursor: grabbing;
+            }
+
+        .item-info {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .item-name {
+            font-weight: 600;
+            color: var(--gray-900);
+            font-size: .875rem;
+            margin-bottom: .25rem;
+            line-height: 1.3;
+        }
+
+        .item-desc {
+            font-size: .75rem;
+            color: var(--gray-500);
+            line-height: 1.3;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+
+        .item-action {
+            margin-left: .75rem;
+            padding: .375rem .75rem;
+            background: var(--royal-green);
+            color: white;
+            border: none;
+            border-radius: .375rem;
+            font-size: .75rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all .2s;
+        }
+
+            .item-action:hover {
+                background: var(--emerald);
+                transform: scale(1.05);
+            }
+
+        .document-area {
+            background: white;
+            border-radius: 1rem;
+            border: 1px solid var(--gray-200);
+            box-shadow: var(--shadow-sm);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .document-header {
+            padding: 2rem;
+            border-bottom: 1px solid var(--gray-200);
+            background: var(--gray-50);
+            border-radius: 1rem 1rem 0 0;
+        }
+
+            .document-header h2 {
+                margin: 0 0 1rem 0;
+                font-size: 1.5rem;
+                font-weight: 700;
+                color: var(--gray-900);
+            }
+
+        .document-form {
+            display: grid;
+            grid-template-columns: 1fr 2fr;
+            gap: 1rem;
+        }
+
+            .document-form label {
+                font-weight: 600;
+                color: var(--gray-700);
+                margin-bottom: .5rem;
+            }
+
+        .document-content {
+            flex: 1;
+            padding: 2rem;
+        }
+
+        .drop-zone {
+            min-height: 200px;
+            border: 2px dashed var(--gray-300);
+            border-radius: .75rem;
+            padding: 2rem;
+            text-align: center;
+            background: var(--gray-50);
+            transition: all .3s;
+            margin-bottom: 2rem;
+        }
+
+            .drop-zone.drag-over {
+                border-color: var(--royal-green);
+                background: rgba(0,105,55,.05);
+                transform: scale(1.02);
+            }
+
+        .drop-zone-content {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            color: var(--gray-500);
+        }
+
+        .drop-zone-icon {
+            font-size: 3rem;
+            margin-bottom: 1rem;
+        }
+
+        .drop-zone-text {
+            font-size: 1.125rem;
+            font-weight: 600;
+            margin-bottom: .5rem;
+        }
+
+        .drop-zone-hint {
+            font-size: .875rem;
+            color: var(--gray-400);
+        }
+
+        .selected-items {
+            display: grid;
+            gap: 1.5rem;
+        }
+
+        .selected-section h3 {
+            font-size: 1.25rem;
+            font-weight: 700;
+            color: var(--gray-900);
+            margin: 0 0 1rem 0;
+            display: flex;
+            align-items: center;
+            gap: .5rem;
+        }
+
+        .selected-items-list {
+            display: grid;
+            gap: .75rem;
+        }
+
+        .selected-item {
+            background: white;
+            border: 1px solid var(--gray-200);
+            border-radius: .75rem;
+            padding: 1rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            box-shadow: var(--shadow-sm);
+            transition: all .2s;
+        }
+
+            .selected-item:hover {
+                box-shadow: var(--shadow-md);
+                transform: translateY(-1px);
+            }
+
+        .selected-item-info {
+            flex: 1;
+        }
+
+        .selected-item-name {
+            font-weight: 600;
+            color: var(--gray-900);
+            margin-bottom: .25rem;
+        }
+
+        .selected-item-details {
+            font-size: .875rem;
+            color: var(--gray-500);
+        }
+
+        .remove-btn {
+            padding: .375rem;
+            background: var(--error);
+            color: white;
+            border: none;
+            border-radius: .375rem;
+            cursor: pointer;
+            transition: all .2s;
+            font-size: .75rem;
+        }
+
+            .remove-btn:hover {
+                background: #dc2626;
+                transform: scale(1.1);
+            }
+
+        .document-actions {
+            padding: 2rem;
+            border-top: 1px solid var(--gray-200);
+            background: var(--gray-50);
+            border-radius: 0 0 1rem 1rem;
+            display: flex;
+            gap: 1rem;
+            justify-content: flex-end;
+        }
+        /* Modal */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0,0,0,.5);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            opacity: 0;
+            visibility: hidden;
+            transition: all .3s;
+        }
+
+            .modal-overlay.active {
+                opacity: 1;
+                visibility: visible;
+            }
+
+        .modal {
+            background: white;
+            border-radius: 1rem;
+            box-shadow: var(--shadow-xl);
+            max-width: 500px;
+            width: 90%;
+            max-height: 80vh;
+            overflow: hidden;
+            transform: scale(.9);
+            transition: all .3s;
+        }
+
+        .modal-overlay.active .modal {
+            transform: scale(1);
+        }
+
+        .modal-header {
+            padding: 1.5rem;
+            border-bottom: 1px solid var(--gray-200);
+            background: var(--gray-50);
+        }
+
+            .modal-header h3 {
+                margin: 0;
+                font-size: 1.25rem;
+                font-weight: 700;
+                color: var(--gray-900);
+            }
+
+        .modal-content {
+            padding: 1.5rem;
+            max-height: 400px;
+            overflow-y: auto;
+        }
+
+        .modal-actions {
+            padding: 1.5rem;
+            border-top: 1px solid var(--gray-200);
+            background: var(--gray-50);
+            display: flex;
+            gap: 1rem;
+            justify-content: flex-end;
+        }
+
+        .form-group {
+            margin-bottom: 1rem;
+        }
+
+            .form-group label {
+                display: block;
+                margin-bottom: .5rem;
+                font-weight: 600;
+                color: var(--gray-700);
+            }
+
+            .form-group input, .form-group select {
+                width: 100%;
+                padding: .75rem;
+                border: 1px solid var(--gray-300);
+                border-radius: .5rem;
+                font-size: .875rem;
+            }
+        /* Responsive */
+        @media (max-width:1200px) {
+            .builder-layout {
+                grid-template-columns: 350px 1fr;
+            }
+        }
+
+        @media (max-width:1024px) {
+            .builder-layout {
+                grid-template-columns: 1fr;
+                gap: 1rem;
+            }
+
+            .sidebar {
+                order: 2;
+            }
+
+            .document-area {
+                order: 1;
+            }
+        }
+
+        @media (max-width:768px) {
+            .builder-container {
+                padding: 0 1rem;
+            }
+
+            .builder-header {
+                padding: 2rem 0;
+            }
+
+                .builder-header h1 {
+                    font-size: 2rem;
+                }
+
+            .document-form {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+
+    <!-- Unified navbar logic -->
+    <script>
+        (() => {
+            // Redirect to login if no JWT
+            const token = localStorage.getItem('token');
+            if (!token && !location.pathname.endsWith('login.html')) {
+                location.href = 'login.html';
+                return;
+            }
+
+            // User menu (click outside to close)
+            document.addEventListener('click', (e) => {
+                const m = document.getElementById('userMenu');
+                const b = document.getElementById('userBtn');
+                if (!m || !b) return;
+                if (b.contains(e.target)) m.classList.toggle('open');
+                else if (!m.contains(e.target)) m.classList.remove('open');
+            });
+
+            // Logout
+            document.getElementById('logoutLink')?.addEventListener('click', (e) => {
+                e.preventDefault();
+                localStorage.removeItem('token');
+                localStorage.removeItem('sbuId');
+                location.href = 'login.html';
+            });
+
+            document.addEventListener('DOMContentLoaded', () => {
+                highlightNav(); // single highlighter
+
+                if (typeof api !== 'undefined') {
+                    loadMe().catch(err => {
+                        console.error('loadMe failed:', err);
+                        if (String(err?.message || '').includes('401')) location.href = 'login.html';
+                    });
+                }
+            });
+
+            // ---- Active link highlight (only here) ----
+            function highlightNav() {
+                const page = (location.pathname.split('/').pop() || '').toLowerCase();
+                document.querySelectorAll('.app-nav .nav-links a').forEach(a => {
+                    const href = (a.getAttribute('href') || '').toLowerCase();
+                    if (href === page) a.classList.add('active'); else a.classList.remove('active');
+                });
+            }
+
+            // ---- Load user, roles, SBUs; keep builder convenience (prefill SBU input) ----
+            async function loadMe() {
+                const me = await api('/api/me');
+                const userNameEl = document.getElementById('userName');
+                if (userNameEl) userNameEl.textContent = me.upn || 'User';
+
+                const roles = me.roles || {};
+
+                // Badges
+                const badges = document.getElementById('roleBadges');
+                if (badges) {
+                    badges.innerHTML = '';
+                    addBadgeIf(roles.platformAdmin, 'Platform Admin');
+                    addBadgeIf(roles.itExecutive, 'IT Executive');
+                    addBadgeIf(roles.accountManager, 'SBU AM');
+                    addBadgeIf(roles.sbuManager, 'SBU DM');
+                }
+                function addBadgeIf(cond, label) {
+                    if (!cond) return;
+                    const s = document.createElement('span');
+                    s.className = 'badge';
+                    s.textContent = label;
+                    badges.appendChild(s);
+                }
+
+                // SBU select
+                const sel = document.getElementById('sbuSelect');
+                if (sel) {
+                    sel.innerHTML = '';
+                    (me.sbus || []).forEach(s => {
+                        const opt = document.createElement('option');
+                        opt.value = String(s.sbuId);
+                        opt.textContent = `${s.sbuName} — ${s.role}`;
+                        sel.appendChild(opt);
+                    });
+
+                    const saved = localStorage.getItem('sbuId');
+                    if (saved && [...sel.options].some(o => o.value === saved)) {
+                        sel.value = saved;
+                    } else if (sel.options.length) {
+                        sel.selectedIndex = 0;
+                        localStorage.setItem('sbuId', sel.value);
+                    } else {
+                        sel.disabled = true;
+                    }
+                }
+
+                // Apply nav visibility
+                applyPolicies({
+                    viewer: !!roles.viewer,
+                    demand: !!(roles.platformAdmin || roles.sbuManager || roles.accountManager),
+                    manage: !!(roles.platformAdmin || roles.accountManager),
+                });
+
+                // Prefill builder SBU input if present
+                const sbuInput = document.getElementById('sbuId');
+                if (sbuInput && sel && sel.value) sbuInput.value = sel.value;
+            }
+
+            function applyPolicies(flags) {
+                document.querySelectorAll('.app-nav .nav-links a[data-policy]').forEach(a => {
+                    const p = a.getAttribute('data-policy');
+                    const show =
+                        (p === 'viewer' && !!flags.viewer) ||
+                        (p === 'demand' && !!flags.demand) ||
+                        (p === 'manage' && !!flags.manage);
+                    a.style.display = show ? '' : 'none';
+                });
+            }
+
+            // Change SBU -> persist and hard refresh (so pages re-query with new header)
+            document.getElementById('sbuSelect')?.addEventListener('change', e => {
+                localStorage.setItem('sbuId', e.target.value);
+                location.reload();
+            });
+        })();
+    </script>
+</head>
+
+<body>
+    <!-- Top Nav -->
+    <nav class="app-nav">
+        <div class="bar">
+            <!-- TOP ROW: Brand + Navigation -->
+            <div class="nav-top-row">
+                <a class="brand" href="dashboard.html">
+                    <img src="images/Airlines-without-Skyteam-Bi-HD-RGB.png" alt="Saudia IT" />
+                    <div class="title">Saudia IT<br><small style="font-size: 14px; font-weight: 400; opacity: 0.9;">IT SLAs Management Platform</small></div>
+                </a>
+
+                <div class="nav-links">
+                    <a href="dashboard.html" data-nav="dashboard" data-policy="viewer">Dashboard</a>
+                    <a href="index.html" data-nav="builder" data-policy="manage">Builder</a>
+                    <a href="slas.html" data-nav="slas" data-policy="viewer">SLAs</a>
+                    <a href="billing.html" data-nav="billing" data-policy="manage">Billing</a>
+                    <a href="files.html" data-nav="files" data-policy="viewer">Files</a>
+                </div>
+            </div>
+
+            <!-- BOTTOM ROW: User Controls -->
+            <div class="nav-bottom-row">
+                <div id="roleBadges" class="badges"></div>
+
+                <label class="sbu-wrap">
+                    <span class="sbu-label">SBU</span>
+                    <select id="sbuSelect" class="sbu"></select>
+                </label>
+
+                <div class="user">
+                    <button id="userBtn" class="user-btn">
+                        <span id="userName">User</span>
+                        <svg width="14" height="14" viewBox="0 0 20 20" aria-hidden="true">
+                            <path d="M5 7l5 6 5-6z" fill="currentColor" />
+                        </svg>
+                    </button>
+                    <div id="userMenu" class="user-menu">
+                        <a href="#" id="logoutLink">Logout</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Builder Content -->
+    <header class="app-header"><h1>SLA Builder</h1></header>
+    <main class="app-main">
+        <div class="builder-layout">
+            <!-- Enhanced Sidebar -->
+            <aside class="sidebar">
+                <!-- Services Section -->
+                <div class="sidebar-section">
+                    <div class="sidebar-header">
+                        <h3>📋 Services</h3>
+                        <div class="search-box"><input id="svcSearch" placeholder="Search services..." /></div>
+                        <div class="portfolio-filter">
+                            <select id="portfolioFilter"><option value="">All Portfolios</option></select>
+                        </div>
+                    </div>
+                    <div class="services-dropdown">
+                        <select id="servicesDropdown" size="10"><option value="">Loading services...</option></select>
+                        <button id="addServiceBtn" class="add-btn" disabled>Add Selected Service</button>
+                    </div>
+                </div>
+
+                <!-- Clauses Section -->
+                <div class="sidebar-section">
+                    <div class="sidebar-header">
+                        <h3>📄 Clauses</h3>
+                        <div class="search-box"><input id="clauseSearch" placeholder="Search clauses..." /></div>
+                    </div>
+                    <div class="items-list" id="clauses"></div>
+                </div>
+
+                <!-- KPI Types Section -->
+                <div class="sidebar-section">
+                    <div class="sidebar-header">
+                        <h3>📊 KPI Types</h3>
+                        <div class="search-box"><input id="kpiSearch" placeholder="Search KPIs..." /></div>
+                    </div>
+                    <div class="items-list" id="kpis"></div>
+                </div>
+            </aside>
+
+            <!-- Enhanced Document Area -->
+            <main class="document-area">
+                <div class="document-header">
+                    <h2>SLA Document</h2>
+                    <div class="document-form">
+                        <div class="form-group">
+                            <label for="templateSelect">📋 Load from Template</label>
+                            <select id="templateSelect">
+                                <option value="">-- Start from scratch --</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="sbuId">SBU ID</label>
+                            <select id="sbuId" required><option value="">Select SBU...</option></select>
+                        </div>
+                        <div class="form-group">
+                            <label for="title">Document Title</label>
+                            <input id="title" type="text" placeholder="Enter SLA title" />
+                        </div>
+                    </div>
+                </div>
+
+                <div class="document-content">
+                    <!-- Drop Zone -->
+                    <div class="drop-zone" id="dropZone">
+                        <div class="drop-zone-content">
+                            <div class="drop-zone-icon">🎯</div>
+                            <div class="drop-zone-text">Drag & Drop Items Here</div>
+                            <div class="drop-zone-hint">Or click "Add" buttons from the sidebar</div>
+                        </div>
+                    </div>
+
+                    <!-- Selected Items -->
+                    <div class="selected-items">
+                        <div class="selected-section">
+                            <h3>🔧 Services in SLA (<span id="servicesCount">0</span>)</h3>
+                            <div class="selected-items-list" id="pickedServices"></div>
+                        </div>
+
+                        <div class="selected-section">
+                            <h3>📋 Clauses in SLA (<span id="clausesCount">0</span>)</h3>
+                            <div class="selected-items-list" id="pickedClauses"></div>
+                        </div>
+
+                        <div class="selected-section">
+                            <h3>📈 KPIs in SLA (<span id="kpisCount">0</span>)</h3>
+                            <div class="selected-items-list" id="pickedKpis"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="document-actions">
+                    <button class="btn btn-outline" id="saveTemplateBtn">📋 Save as Template</button>
+                    <button class="btn btn-outline" id="createDraftBtn">💾 Save Draft</button>
+                    <button class="btn btn-primary" id="pdfBtn">📄 Generate PDF</button>
+                    <button class="btn btn-sm btn-outline" id="clearDraftBtn" style="margin-left: auto;">🗑️ Clear Auto-save</button>
+                </div>
+            </main>
+        </div>
+    </main>
+
+    <!-- Modals -->
+    <div class="modal-overlay" id="serviceModal">
+        <div class="modal">
+            <div class="modal-header"><h3>Add Service</h3></div>
+            <div class="modal-content">
+                <div class="form-group"><label>Service Name</label><input id="modalServiceName" readonly /></div>
+                <div class="form-group"><label>Quantity</label><input id="modalQuantity" type="number" value="1" min="1" /></div>
+                <div class="form-group">
+                    <label>Unit</label>
+                    <select id="modalUnit">
+                        <option value="per month">per month</option>
+                        <option value="per year">per year</option>
+                        <option value="one-time">one-time</option>
+                        <option value="per user">per user</option>
+                    </select>
+                </div>
+            </div>
+            <div class="modal-actions">
+                <button class="btn btn-secondary" onclick="closeModal()">Cancel</button>
+                <button class="btn btn-primary" onclick="addServiceToSLA()">Add to SLA</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="kpiModal">
+        <div class="modal">
+            <div class="modal-header"><h3>Add KPI</h3></div>
+            <div class="modal-content">
+                <div class="form-group"><label>KPI Name</label><input id="modalKpiName" readonly /></div>
+                <div class="form-group"><label>Target Value</label><input id="modalTarget" type="number" step="0.01" /></div>
+                <div class="form-group">
+                    <label>Measurement Window</label>
+                    <select id="modalWindow">
+                        <option value="monthly">Monthly</option>
+                        <option value="quarterly">Quarterly</option>
+                        <option value="yearly">Yearly</option>
+                    </select>
+                </div>
+                <div class="form-group"><label>Penalty Text (Optional)</label><input id="modalPenalty" placeholder="e.g., 5% service credit" /></div>
+            </div>
+            <div class="modal-actions">
+                <button class="btn btn-secondary" onclick="closeModal()">Cancel</button>
+                <button class="btn btn-primary" onclick="addKpiToSLA()">Add to SLA</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="ui.js"></script>
+    <!-- removed duplicate highlight IIFE -->
+    <script src="builder.js"></script>
+    <script src="auth-guard.js"></script>
+</body>
+</html>
